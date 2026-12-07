@@ -1,0 +1,26 @@
+{
+  "expo": {
+    "name": "Demobank",
+    "slug": "demobank",
+    "scheme": "demobank",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "experiments": {
+      "typedRoutes": true
+    },
+    "plugins": [
+      "expo-router"
+    ],
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.demobank.app"
+    },
+    "android": {
+      "package": "com.demobank.app"
+    },
+    "web": {
+      "bundler": "metro"
+    }
+  }
+}
