@@ -14,6 +14,7 @@ const methods = {
  own:{title:"Between my accounts",tag:"OWN ACCOUNTS",icon:"wallet-outline",desc:"Move money between eligible Aurevia accounts in your name.",fields:[["from","FROM ACCOUNT","Choose source account"],["to","TO ACCOUNT","Choose destination account"],["amount","TRANSFER AMOUNT (USD)","0.00"],["note","PAYMENT NOTE (OPTIONAL)","Add a note"]]}
 } as const;
 type Method = keyof typeof methods;
+const usd=(c:number)=>(Number(c||0)/100).toLocaleString("en-US",{style:"currency",currency:"USD"});
 type Account = {id:string;account_number:string;balance_cents:number;account_type:string;account_name:string;status:string};
 
 export default function TransferMethodScreen(){
