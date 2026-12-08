@@ -28,7 +28,8 @@
       "package": "com.demobank.app"
     },
     "web": {
-      "bundler": "metro"
+      "bundler": "metro",
+      "output": "static"
     }
   }
 }
