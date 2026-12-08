@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { ActivityIndicator, Alert, ScrollView, Share, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
+import { ActivityIndicator, ScrollView, Share, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import type { Session } from "@supabase/supabase-js";
@@ -29,6 +29,7 @@ export default function HomeScreen(){
   const [a,t,bn,c,sp,b,g,bu,l]=await Promise.all([
    supabase.from("demo_accounts").select("id,account_number,balance_cents,account_type,account_name,status").order("created_at"),
    supabase.from("demo_transactions").select("id,account_id,transaction_type,amount_cents,description,reference,created_at").order("created_at",{ascending:false}).limit(500),
+   supabase.from("demo_beneficiaries").select("*").order("display_name"),
    supabase.from("demo_cards").select("*").order("created_at",{ascending:false}),
    supabase.from("demo_scheduled_payments").select("*").order("next_run_at"),
    supabase.from("demo_bills").select("*").order("created_at",{ascending:false}).limit(50),
