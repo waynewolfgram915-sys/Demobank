@@ -10,6 +10,26 @@ const usd = (c: number) => (Number(c || 0) / 100).toLocaleString("en-US", { styl
 const cents = (v: string) => { const n = Number(v); if (!Number.isFinite(n) || n <= 0) throw new Error("Enter a valid amount."); return Math.round(n * 100); };
 const dateLabel = (v: string) => new Date(v).toLocaleString([], { dateStyle: "medium", timeStyle: "short" });
 
+const creditDescriptions = [
+  "ATM cash deposit",
+  "Cash deposit",
+  "Branch deposit",
+  "Mobile check deposit",
+  "Direct deposit - payroll",
+  "Direct deposit - benefits",
+  "ACH credit",
+  "Incoming wire transfer",
+  "Incoming account transfer",
+  "Person-to-person payment received",
+  "Card purchase refund",
+  "Merchant refund",
+  "Bill payment refund",
+  "Interest payment",
+  "Rewards credit",
+  "Fee reversal",
+  "Account adjustment"
+];
+
 export default function AdminScreen() {
   const router = useRouter();
   const [session, setSession] = useState<Session | null>(null);
@@ -25,6 +45,7 @@ export default function AdminScreen() {
   const [selectedAccount, setSelectedAccount] = useState("");
   const [amount, setAmount] = useState("100.00");
   const [description, setDescription] = useState("Account credit");
+  const [descriptionMenuOpen, setDescriptionMenuOpen] = useState(false);
   const [pending, setPending] = useState<Row[]>([]);
   const [images, setImages] = useState<Record<string, { front: string; back: string }>>({});
 
@@ -124,7 +145,22 @@ export default function AdminScreen() {
         <Text style={s.balance}>{usd(customer.balance_cents)}</Text>
       </TouchableOpacity>)}
       <Text style={s.label}>CREDIT AMOUNT (USD)</Text><TextInput value={amount} onChangeText={setAmount} keyboardType="decimal-pad" style={s.input} />
-      <Text style={s.label}>TRANSACTION DESCRIPTION</Text><TextInput value={description} onChangeText={setDescription} style={s.input} />
+      <Text style={s.label}>TRANSACTION DESCRIPTION</Text>
+      <TouchableOpacity onPress={() => setDescriptionMenuOpen((open) => !open)} style={s.dropdown}>
+        <Text style={s.dropdownValue}>{description || "Choose a transaction description"}</Text>
+        <Text style={s.dropdownChevron}>{descriptionMenuOpen ? "▲" : "▼"}</Text>
+      </TouchableOpacity>
+      {descriptionMenuOpen && <View style={s.dropdownMenu}>
+        {creditDescriptions.map((item) => <TouchableOpacity key={item} onPress={() => { setDescription(item); setDescriptionMenuOpen(false); }} style={s.dropdownOption}>
+          <Text style={s.dropdownOptionText}>{item}</Text>
+          {description === item && <Text style={s.dropdownCheck}>✓</Text>}
+        </TouchableOpacity>)}
+        <TouchableOpacity onPress={() => { setDescription(""); setDescriptionMenuOpen(false); }} style={s.dropdownOption}>
+          <Text style={s.dropdownOptionText}>Other - enter custom description</Text>
+        </TouchableOpacity>
+      </View>}
+      <Text style={s.label}>DESCRIPTION (EDITABLE)</Text>
+      <TextInput value={description} onChangeText={setDescription} style={s.input} placeholder="Type a custom transaction description" />
       <TouchableOpacity disabled={busy} onPress={creditAccount} style={s.primary}><Text style={s.primaryText}>{busy ? "Processing…" : "Credit selected account"}</Text></TouchableOpacity>
     </View>
     <View style={s.sectionRow}><Text style={s.heading}>Pending mobile deposits</Text><TouchableOpacity onPress={() => run(loadAdminData, "Deposit queue refreshed.")}><Text style={s.secondaryText}>Refresh</Text></TouchableOpacity></View>
@@ -154,6 +190,13 @@ const s = StyleSheet.create({
   panel:{backgroundColor:"#FFFFFF",borderRadius:20,padding:19,marginTop:16,borderWidth:1,borderColor:"#E4EAF1",shadowColor:"#193653",shadowOpacity:0.045,shadowRadius:12,shadowOffset:{width:0,height:5},elevation:2},
   label:{color:"#718197",fontSize:10,fontWeight:"900",letterSpacing:1.15,marginTop:18,marginBottom:8},
   input:{backgroundColor:"#F7F9FC",borderWidth:1,borderColor:"#DFE7EF",borderRadius:13,paddingHorizontal:14,paddingVertical:14,color:"#172B43",fontSize:15},
+  dropdown:{backgroundColor:"#F7F9FC",borderWidth:1,borderColor:"#DFE7EF",borderRadius:13,paddingHorizontal:14,paddingVertical:16,flexDirection:"row",alignItems:"center",justifyContent:"space-between"},
+  dropdownValue:{color:"#172B43",fontSize:15,flex:1},
+  dropdownChevron:{color:"#526D8B",fontSize:12,fontWeight:"900",marginLeft:10},
+  dropdownMenu:{marginTop:7,borderWidth:1,borderColor:"#DFE7EF",borderRadius:13,backgroundColor:"#FFFFFF",overflow:"hidden"},
+  dropdownOption:{paddingHorizontal:14,paddingVertical:13,borderBottomWidth:1,borderBottomColor:"#EDF1F5",flexDirection:"row",alignItems:"center",justifyContent:"space-between"},
+  dropdownOptionText:{color:"#263F5C",fontSize:14,flex:1},
+  dropdownCheck:{color:"#1C6A50",fontWeight:"900",marginLeft:10},
   primary:{backgroundColor:"#173B68",borderRadius:13,padding:16,alignItems:"center",marginTop:16,shadowColor:"#173B68",shadowOpacity:0.15,shadowRadius:8,shadowOffset:{width:0,height:4},elevation:3},
   primaryText:{color:"#FFFFFF",fontWeight:"900",fontSize:14},
   secondary:{padding:13,alignItems:"center",marginTop:9,backgroundColor:"#EAF1F8",borderRadius:12},
