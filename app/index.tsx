@@ -1,188 +1,31 @@
-import { useState } from "react";
-import {
-  Platform,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TouchableOpacity,
-  View,
-} from "react-native";
+import { useEffect, useState } from "react";
+import { ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View, ActivityIndicator } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
+import type { Session } from "@supabase/supabase-js";
+import { supabase } from "../lib/supabase";
 
-const transactions = [
-  { id: "1", title: "Coffee House", category: "Food & drink · Today", amount: "-$8.50", icon: "cafe-outline", color: "#F3E8DA" },
-  { id: "2", title: "Demo salary", category: "Income · Yesterday", amount: "+$2,450.00", icon: "briefcase-outline", color: "#DDF4E9" },
-  { id: "3", title: "Grocery Market", category: "Shopping · Dec 4", amount: "-$64.20", icon: "cart-outline", color: "#E8EAFE" },
-  { id: "4", title: "Monthly subscription", category: "Bills · Dec 3", amount: "-$12.99", icon: "repeat-outline", color: "#FCE8E8" },
-];
-
-const money = (value: number) =>
-  value.toLocaleString("en-US", { style: "currency", currency: "USD" });
-
-function Action({ icon, label, onPress }: { icon: keyof typeof Ionicons.glyphMap; label: string; onPress: () => void }) {
-  return (
-    <TouchableOpacity style={styles.action} onPress={onPress} activeOpacity={0.78}>
-      <View style={styles.actionIcon}><Ionicons name={icon} size={21} color="#FFFFFF" /></View>
-      <Text style={styles.actionLabel}>{label}</Text>
-    </TouchableOpacity>
-  );
-}
+type Account = { account_number: string; balance_cents: number };
+type Tx = { id: string; transaction_type: string; amount_cents: number; description: string; created_at: string };
+const usd = (c: number) => (c / 100).toLocaleString("en-US", { style: "currency", currency: "USD" });
 
 export default function HomeScreen() {
-  const [balance, setBalance] = useState(12840.65);
-  const [notice, setNotice] = useState("");
-  const [showBalance, setShowBalance] = useState(true);
-
-  const simulate = (kind: "deposit" | "withdraw" | "transfer") => {
-    if (kind === "deposit") {
-      setBalance((current) => current + 250);
-      setNotice("Demo deposit completed: +$250.00");
-    } else if (kind === "withdraw") {
-      setBalance((current) => Math.max(0, current - 50));
-      setNotice("Demo withdrawal recorded: $50.00");
-    } else {
-      setNotice("Transfers are in demo mode. Add another demo user to continue.");
-    }
-  };
-
-  return (
-    <SafeAreaView style={styles.safe}>
-      <ScrollView contentContainerStyle={styles.page} showsVerticalScrollIndicator={false}>
-        <View style={styles.header}>
-          <View style={styles.brandRow}>
-            <View style={styles.brandMark}><Ionicons name="wallet" size={20} color="#FFFFFF" /></View>
-            <View>
-              <Text style={styles.brand}>demobank</Text>
-              <Text style={styles.brandSub}>YOUR MONEY, SIMPLIFIED</Text>
-            </View>
-          </View>
-          <TouchableOpacity style={styles.avatar} onPress={() => setNotice("Profile settings will be available in the next build.")}>
-            <Ionicons name="person-outline" size={20} color="#18243A" />
-          </TouchableOpacity>
-        </View>
-
-        <View style={styles.demoBanner}>
-          <Ionicons name="information-circle" size={16} color="#8B5B13" />
-          <Text style={styles.demoBannerText}>DEMO ENVIRONMENT · No real money or banking services</Text>
-        </View>
-
-        <View style={styles.welcomeRow}>
-          <View>
-            <Text style={styles.eyebrow}>MONDAY, DECEMBER 7</Text>
-            <Text style={styles.greeting}>Good morning, Alex</Text>
-          </View>
-          <View style={styles.status}><View style={styles.statusDot} /><Text style={styles.statusText}>Demo account</Text></View>
-        </View>
-
-        <View style={styles.balanceCard}>
-          <View style={styles.balanceTop}>
-            <Text style={styles.balanceCaption}>TOTAL DEMO BALANCE</Text>
-            <TouchableOpacity onPress={() => setShowBalance((value) => !value)} hitSlop={10}>
-              <Ionicons name={showBalance ? "eye-outline" : "eye-off-outline"} size={20} color="#C7D2E3" />
-            </TouchableOpacity>
-          </View>
-          <Text style={styles.balance}>{showBalance ? money(balance) : "••••••••"}</Text>
-          <View style={styles.accountRow}>
-            <Text style={styles.accountText}>Everyday checking · USD</Text>
-            <View style={styles.accountChip}><Text style={styles.accountChipText}>SIMULATED</Text></View>
-          </View>
-          <View style={styles.cardDivider} />
-          <View style={styles.balanceBottom}>
-            <View><Text style={styles.smallMuted}>ACCOUNT NUMBER</Text><Text style={styles.accountNumber}>••••  ••••  4821</Text></View>
-            <TouchableOpacity onPress={() => setNotice("This is a fictional demo account number.")}><Ionicons name="copy-outline" size={18} color="#D9E2EF" /></TouchableOpacity>
-          </View>
-        </View>
-
-        <View style={styles.actionsRow}>
-          <Action icon="arrow-down-outline" label="Deposit" onPress={() => simulate("deposit")} />
-          <Action icon="arrow-up-outline" label="Withdraw" onPress={() => simulate("withdraw")} />
-          <Action icon="swap-horizontal-outline" label="Transfer" onPress={() => simulate("transfer")} />
-          <Action icon="ellipsis-horizontal" label="More" onPress={() => setNotice("More demo banking tools are coming soon.")} />
-        </View>
-
-        {notice ? (
-          <TouchableOpacity style={styles.notice} onPress={() => setNotice("")}>
-            <Ionicons name="checkmark-circle-outline" size={18} color="#176B4B" />
-            <Text style={styles.noticeText}>{notice}</Text>
-            <Ionicons name="close" size={16} color="#176B4B" />
-          </TouchableOpacity>
-        ) : null}
-
-        <View style={styles.sectionHeader}>
-          <View><Text style={styles.sectionTitle}>Recent activity</Text><Text style={styles.sectionSub}>Your latest simulated transactions</Text></View>
-          <TouchableOpacity onPress={() => setNotice("Full transaction history is coming soon.")}><Text style={styles.viewAll}>View all</Text></TouchableOpacity>
-        </View>
-
-        <View style={styles.transactionCard}>
-          {transactions.map((item, index) => (
-            <View key={item.id} style={[styles.transaction, index !== transactions.length - 1 && styles.transactionBorder]}>
-              <View style={[styles.transactionIcon, { backgroundColor: item.color }]}>
-                <Ionicons name={item.icon as keyof typeof Ionicons.glyphMap} size={19} color="#26344B" />
-              </View>
-              <View style={styles.transactionInfo}><Text style={styles.transactionTitle}>{item.title}</Text><Text style={styles.transactionCategory}>{item.category}</Text></View>
-              <Text style={[styles.transactionAmount, item.amount.startsWith("+") && styles.positive]}>{item.amount}</Text>
-            </View>
-          ))}
-        </View>
-
-        <View style={styles.footerNote}>
-          <Ionicons name="shield-checkmark-outline" size={16} color="#7B8798" />
-          <Text style={styles.footerText}>All balances and activity shown here are fictional sample data.</Text>
-        </View>
-      </ScrollView>
-    </SafeAreaView>
-  );
+ const [session,setSession]=useState<Session|null>(null),[account,setAccount]=useState<Account|null>(null),[tx,setTx]=useState<Tx[]>([]);
+ const [email,setEmail]=useState(""),[password,setPassword]=useState(""),[name,setName]=useState(""),[signup,setSignup]=useState(true);
+ const [amount,setAmount]=useState("25.00"),[recipient,setRecipient]=useState(""),[busy,setBusy]=useState(false),[notice,setNotice]=useState("");
+ useEffect(()=>{supabase.auth.getSession().then(({data})=>setSession(data.session));const {data}=supabase.auth.onAuthStateChange((_e,s)=>setSession(s));return()=>data.subscription.unsubscribe();},[]);
+ const refresh=async()=>{const [a,t]=await Promise.all([supabase.from("demo_accounts").select("account_number,balance_cents").single(),supabase.from("demo_transactions").select("id,transaction_type,amount_cents,description,created_at").order("created_at",{ascending:false}).limit(15)]);if(a.error)setNotice(a.error.message);else setAccount(a.data);if(t.error)setNotice(t.error.message);else setTx(t.data||[]);};
+ useEffect(()=>{if(session)refresh();else{setAccount(null);setTx([]);}},[session?.user.id]);
+ const auth=async()=>{setBusy(true);setNotice("");try{const r=signup?await supabase.auth.signUp({email:email.trim(),password,options:{data:{display_name:name.trim()||"Demo Customer"}}}):await supabase.auth.signInWithPassword({email:email.trim(),password});if(r.error)throw r.error;if(signup&&!r.data.session)setNotice("Check your email to confirm your demo account, then sign in.");}catch(e){setNotice(e instanceof Error?e.message:"Authentication failed.");}finally{setBusy(false);}};
+ const act=async(type:"deposit"|"withdrawal"|"transfer")=>{const cents=Math.round(Number(amount)*100);if(!Number.isFinite(cents)||cents<=0){setNotice("Enter a valid USD amount.");return;}setBusy(true);setNotice("");try{const {error}=await supabase.rpc("simulate_demo_transaction",{p_type:type,p_amount_cents:cents,p_description:"Simulated demo "+type,p_recipient_account_number:type==="transfer"?recipient.trim():null});if(error)throw error;setNotice("Simulated transaction completed. No real money moved.");await refresh();}catch(e){setNotice(e instanceof Error?e.message:"Transaction failed.");}finally{setBusy(false);}};
+ return <SafeAreaView style={s.safe}><ScrollView contentContainerStyle={s.page}>
+ <View style={s.header}><View style={s.logo}><Ionicons name="wallet" size={21} color="#fff"/></View><Text style={s.brand}>demobank</Text>{session&&<TouchableOpacity onPress={()=>supabase.auth.signOut()}><Ionicons name="log-out-outline" size={23} color="#26364C"/></TouchableOpacity>}</View>
+ <View style={s.banner}><Text style={s.bannerText}>DEMO ONLY · Fictional USD accounts and balances. No real banking services.</Text></View>
+ {!session?<View style={s.panel}><Text style={s.title}>{signup?"Create your demo account":"Welcome back"}</Text><Text style={s.sub}>Sign in to access your simulated banking dashboard.</Text>{signup&&<TextInput style={s.input} placeholder="Display name" value={name} onChangeText={setName}/>}<TextInput style={s.input} placeholder="Email address" autoCapitalize="none" keyboardType="email-address" value={email} onChangeText={setEmail}/><TextInput style={s.input} placeholder="Password (minimum 6 characters)" secureTextEntry value={password} onChangeText={setPassword}/><TouchableOpacity style={s.primary} onPress={auth} disabled={busy}><Text style={s.primaryText}>{busy?"Please wait…":signup?"Create account":"Sign in"}</Text></TouchableOpacity><TouchableOpacity onPress={()=>setSignup(!signup)}><Text style={s.link}>{signup?"Already registered? Sign in":"New here? Create an account"}</Text></TouchableOpacity></View>:<>
+ <Text style={s.sub}>YOUR SIMULATED ACCOUNT</Text><View style={s.balance}><Text style={s.label}>AVAILABLE DEMO BALANCE</Text><Text style={s.amount}>{account?usd(account.balance_cents):"Loading…"}</Text><Text style={s.account}>FICTIONAL ACCOUNT · {account?.account_number||"—"}</Text></View>
+ <Text style={s.title}>Make a demo transaction</Text><TextInput style={s.input} value={amount} onChangeText={setAmount} keyboardType="decimal-pad" placeholder="Amount in USD (e.g. 25.00)"/><View style={s.row}><TouchableOpacity style={s.action} onPress={()=>act("deposit")}><Text style={s.primaryText}>Deposit</Text></TouchableOpacity><TouchableOpacity style={s.action} onPress={()=>act("withdrawal")}><Text style={s.primaryText}>Withdraw</Text></TouchableOpacity></View><TextInput style={s.input} value={recipient} onChangeText={setRecipient} placeholder="Recipient demo account number"/><TouchableOpacity style={s.secondary} onPress={()=>act("transfer")}><Text style={s.secondaryText}>Transfer simulated funds</Text></TouchableOpacity>
+ <View style={s.rowBetween}><Text style={s.title}>Recent activity</Text><TouchableOpacity onPress={refresh}><Text style={s.link}>Refresh</Text></TouchableOpacity></View><View style={s.panel}>{tx.length===0?<Text style={s.sub}>No transactions yet.</Text>:tx.map(x=><View key={x.id} style={s.tx}><View style={{flex:1}}><Text style={s.txTitle}>{x.description}</Text><Text style={s.sub}>{new Date(x.created_at).toLocaleString()} · SIMULATED</Text></View><Text style={s.txAmount}>{x.transaction_type==="deposit"||x.transaction_type==="transfer_in"?"+":"−"}{usd(x.amount_cents)}</Text></View>)}</View></>}
+ {busy&&<ActivityIndicator color="#173B68" style={{margin:12}}/>}{!!notice&&<Text style={s.notice}>{notice}</Text>}<Text style={s.foot}>All account details, balances and transactions are fictional and have no cash value.</Text>
+ </ScrollView></SafeAreaView>;
 }
-
-const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: "#F5F7FA" },
-  page: { width: "100%", maxWidth: 900, alignSelf: "center", paddingHorizontal: 22, paddingTop: 12, paddingBottom: 42 },
-  header: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 20 },
-  brandRow: { flexDirection: "row", alignItems: "center", gap: 10 },
-  brandMark: { width: 40, height: 40, borderRadius: 13, backgroundColor: "#183B68", alignItems: "center", justifyContent: "center" },
-  brand: { color: "#172B49", fontSize: 21, fontWeight: "800", letterSpacing: -0.7 },
-  brandSub: { color: "#8A96A7", fontSize: 8, fontWeight: "700", letterSpacing: 1.35, marginTop: 1 },
-  avatar: { width: 40, height: 40, borderRadius: 20, backgroundColor: "#FFFFFF", borderWidth: 1, borderColor: "#E7EBF1", alignItems: "center", justifyContent: "center" },
-  demoBanner: { flexDirection: "row", alignItems: "center", gap: 8, backgroundColor: "#FFF4DF", borderColor: "#F5E3BF", borderWidth: 1, borderRadius: 10, paddingVertical: 10, paddingHorizontal: 12, marginBottom: 26 },
-  demoBannerText: { color: "#8B5B13", fontSize: 10, fontWeight: "800", letterSpacing: 0.35, flexShrink: 1 },
-  welcomeRow: { flexDirection: "row", alignItems: "flex-end", justifyContent: "space-between", marginBottom: 16 },
-  eyebrow: { color: "#8995A5", fontSize: 10, fontWeight: "700", letterSpacing: 1.1, marginBottom: 6 },
-  greeting: { color: "#1C2D47", fontSize: 24, fontWeight: "800", letterSpacing: -0.8 },
-  status: { flexDirection: "row", alignItems: "center", gap: 6, paddingBottom: 4 },
-  statusDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: "#D99A35" },
-  statusText: { color: "#7A8799", fontSize: 11, fontWeight: "600" },
-  balanceCard: { backgroundColor: "#173B68", borderRadius: 20, padding: 22, overflow: "hidden", shadowColor: "#173B68", shadowOpacity: 0.16, shadowRadius: 16, shadowOffset: { width: 0, height: 8 }, elevation: 4 },
-  balanceTop: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
-  balanceCaption: { color: "#B7C8DD", fontSize: 10, fontWeight: "700", letterSpacing: 1.2 },
-  balance: { color: "#FFFFFF", fontSize: 38, fontWeight: "800", letterSpacing: -1.5, marginTop: 10, marginBottom: 8 },
-  accountRow: { flexDirection: "row", alignItems: "center", gap: 9 },
-  accountText: { color: "#D1DDEC", fontSize: 12 },
-  accountChip: { backgroundColor: "rgba(255,255,255,0.14)", paddingHorizontal: 7, paddingVertical: 4, borderRadius: 5 },
-  accountChipText: { color: "#FFFFFF", fontSize: 8, fontWeight: "800", letterSpacing: 0.7 },
-  cardDivider: { height: 1, backgroundColor: "rgba(255,255,255,0.17)", marginTop: 20, marginBottom: 15 },
-  balanceBottom: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
-  smallMuted: { color: "#A9BED6", fontSize: 8, fontWeight: "700", letterSpacing: 1 },
-  accountNumber: { color: "#FFFFFF", fontSize: 13, fontWeight: "600", marginTop: 4, letterSpacing: 1.2 },
-  actionsRow: { flexDirection: "row", justifyContent: "space-between", marginTop: 24, marginBottom: 24 },
-  action: { alignItems: "center", gap: 8, minWidth: 62 },
-  actionIcon: { width: 48, height: 48, borderRadius: 16, backgroundColor: "#214D7C", alignItems: "center", justifyContent: "center" },
-  actionLabel: { color: "#526176", fontSize: 11, fontWeight: "700" },
-  notice: { flexDirection: "row", alignItems: "center", gap: 9, backgroundColor: "#E6F5ED", borderRadius: 10, padding: 12, marginBottom: 22 },
-  noticeText: { color: "#176B4B", fontSize: 12, flex: 1, fontWeight: "600" },
-  sectionHeader: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 14, marginTop: 4 },
-  sectionTitle: { color: "#1D2E47", fontSize: 18, fontWeight: "800", letterSpacing: -0.4 },
-  sectionSub: { color: "#8A96A7", fontSize: 11, marginTop: 4 },
-  viewAll: { color: "#285A91", fontSize: 12, fontWeight: "700" },
-  transactionCard: { backgroundColor: "#FFFFFF", borderRadius: 16, paddingHorizontal: 15, borderWidth: 1, borderColor: "#EDF0F4" },
-  transaction: { flexDirection: "row", alignItems: "center", paddingVertical: 15, gap: 12 },
-  transactionBorder: { borderBottomWidth: 1, borderBottomColor: "#F0F2F5" },
-  transactionIcon: { width: 42, height: 42, borderRadius: 13, alignItems: "center", justifyContent: "center" },
-  transactionInfo: { flex: 1 },
-  transactionTitle: { color: "#25354D", fontSize: 13, fontWeight: "700" },
-  transactionCategory: { color: "#96A0AE", fontSize: 10, marginTop: 4 },
-  transactionAmount: { color: "#26364C", fontSize: 13, fontWeight: "800" },
-  positive: { color: "#16845B" },
-  footerNote: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 7, marginTop: 22 },
-  footerText: { color: "#8B96A5", fontSize: 10, textAlign: "center" }
-});
+const s=StyleSheet.create({safe:{flex:1,backgroundColor:"#F4F6F9"},page:{width:"100%",maxWidth:760,alignSelf:"center",padding:22,paddingBottom:50},header:{flexDirection:"row",alignItems:"center",gap:10,marginBottom:20},logo:{width:40,height:40,borderRadius:13,backgroundColor:"#173B68",alignItems:"center",justifyContent:"center"},brand:{fontSize:22,fontWeight:"800",color:"#172B49",flex:1},banner:{backgroundColor:"#FFF1D8",padding:12,borderRadius:10,marginBottom:22},bannerText:{fontSize:10,color:"#81550F",fontWeight:"800"},panel:{backgroundColor:"#fff",padding:18,borderRadius:16,borderWidth:1,borderColor:"#E9EDF2"},title:{fontSize:20,fontWeight:"800",color:"#1C2D47",marginBottom:12},sub:{fontSize:12,color:"#8793A3",marginBottom:14},input:{backgroundColor:"#fff",borderWidth:1,borderColor:"#E1E7EE",borderRadius:11,padding:14,marginBottom:12,fontSize:14},primary:{backgroundColor:"#173B68",padding:15,borderRadius:11,alignItems:"center"},primaryText:{color:"#fff",fontWeight:"800"},link:{color:"#285A91",fontWeight:"700",textAlign:"center",marginTop:17},balance:{backgroundColor:"#173B68",padding:23,borderRadius:18,marginVertical:18},label:{color:"#B7C8DD",fontSize:10,fontWeight:"800",letterSpacing:1},amount:{color:"#fff",fontSize:35,fontWeight:"800",marginVertical:10},account:{color:"#D1DDEC",fontSize:11},row:{flexDirection:"row",gap:10,marginBottom:14},action:{flex:1,backgroundColor:"#214D7C",padding:15,borderRadius:11,alignItems:"center"},secondary:{backgroundColor:"#E5ECF5",padding:14,borderRadius:11,alignItems:"center",marginBottom:22},secondaryText:{color:"#214D7C",fontWeight:"800"},rowBetween:{flexDirection:"row",alignItems:"center",justifyContent:"space-between"},tx:{flexDirection:"row",alignItems:"center",paddingVertical:13,borderBottomWidth:1,borderBottomColor:"#EEF1F5"},txTitle:{fontSize:12,fontWeight:"700",color:"#26364C"},txAmount:{fontSize:12,fontWeight:"800",color:"#26364C"},notice:{color:"#176B4B",fontWeight:"700",fontSize:12,marginTop:12},foot:{fontSize:10,color:"#8B96A5",textAlign:"center",marginTop:22}});
