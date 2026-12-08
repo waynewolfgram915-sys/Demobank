@@ -14,8 +14,8 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "Demobank uses your photo library to attach fictional demo check images.",
-          "cameraPermission": "Demobank uses your camera to photograph fictional demo checks.",
+          "photosPermission": "Aurevia Bank uses your photo library to attach check images.",
+          "cameraPermission": "Aurevia Bank uses your camera to photograph checks.",
           "microphonePermission": false
         }
       ]
