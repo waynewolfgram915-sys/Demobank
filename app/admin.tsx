@@ -123,7 +123,7 @@ export default function AdminScreen() {
   if (checking) return <SafeAreaView style={s.safe}><View style={s.center}><ActivityIndicator size="large" color="#174A78" /><Text style={s.muted}>Checking administrator access…</Text></View></SafeAreaView>;
 
   if (!session || !authorized) return <SafeAreaView style={s.safe}><ScrollView contentContainerStyle={s.page} keyboardShouldPersistTaps="handled">
-    <View style={s.header}><Text style={s.brand}>demobank</Text><Text style={s.eyebrow}>ADMINISTRATION</Text></View>
+    <View style={s.header}><View style={s.logo}><Text style={s.logoLetter}>A</Text></View><View><Text style={s.brand}>AUREVIA</Text><Text style={s.eyebrow}>BANK · ADMINISTRATION</Text></View></View>
     <View style={s.panel}><Text style={s.title}>Administrator sign in</Text><Text style={s.muted}>Sign in with your authorized administrator account to continue.</Text>
       <Text style={s.label}>EMAIL ADDRESS</Text><TextInput value={email} onChangeText={setEmail} autoCapitalize="none" keyboardType="email-address" style={s.input} placeholder="Administrator email" />
       <Text style={s.label}>PASSWORD</Text><TextInput value={password} onChangeText={setPassword} secureTextEntry style={s.input} placeholder="Password" />
@@ -134,7 +134,7 @@ export default function AdminScreen() {
   </ScrollView></SafeAreaView>;
 
   return <SafeAreaView style={s.safe}><ScrollView contentContainerStyle={s.page} keyboardShouldPersistTaps="handled">
-    <View style={s.topRow}><View><Text style={s.brand}>demobank</Text><Text style={s.eyebrow}>ADMINISTRATION</Text></View><TouchableOpacity onPress={() => supabase.auth.signOut()}><Text style={s.secondaryText}>Sign out</Text></TouchableOpacity></View>
+    <View style={s.topRow}><View style={{flexDirection:"row",alignItems:"center",gap:10}}><View style={s.logo}><Text style={s.logoLetter}>A</Text></View><View><Text style={s.brand}>AUREVIA</Text><Text style={s.eyebrow}>BANK · ADMINISTRATION</Text></View></View><TouchableOpacity onPress={() => supabase.auth.signOut()}><Text style={s.secondaryText}>Sign out</Text></TouchableOpacity></View>
     <Text style={s.title}>Admin dashboard</Text><Text style={s.muted}>Customer account management and deposit review.</Text>
     {!!notice && <Text style={[s.notice, error && s.error]}>{notice}</Text>}
     <View style={s.panel}><Text style={s.heading}>Customer account credit</Text><Text style={s.label}>SEARCH CUSTOMERS</Text>
@@ -182,7 +182,7 @@ const s = StyleSheet.create({
   center:{flex:1,alignItems:"center",justifyContent:"center",gap:12},
   header:{paddingVertical:24,marginBottom:18,flexDirection:"row",alignItems:"center",gap:12},
   topRow:{flexDirection:"row",justifyContent:"space-between",alignItems:"center",paddingVertical:15,marginBottom:16},
-  brand:{color:"#122B49",fontSize:26,fontWeight:"900",letterSpacing:-0.9},
+  logo:{width:44,height:44,borderRadius:14,backgroundColor:"#102D4F",alignItems:"center",justifyContent:"center"},\n  logoLetter:{fontFamily:"Georgia",fontSize:33,fontWeight:"700",color:"#E3B75F",lineHeight:40},\n  brand:{color:"#122B49",fontSize:25,fontWeight:"700",letterSpacing:1.1,fontFamily:"Georgia"},
   eyebrow:{color:"#8492A5",fontSize:9,fontWeight:"900",letterSpacing:1.8,marginTop:3},
   title:{color:"#172D49",fontSize:28,fontWeight:"900",marginBottom:7,letterSpacing:-0.7},
   heading:{color:"#1B3552",fontSize:19,fontWeight:"900",letterSpacing:-0.3},
