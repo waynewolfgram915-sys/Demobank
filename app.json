@@ -10,7 +10,15 @@
       "typedRoutes": true
     },
     "plugins": [
-      "expo-router"
+      "expo-router",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Demobank uses your photo library to attach fictional demo check images.",
+          "cameraPermission": "Demobank uses your camera to photograph fictional demo checks.",
+          "microphonePermission": false
+        }
+      ]
     ],
     "ios": {
       "supportsTablet": true,
