@@ -1,4 +1,4 @@
-# Demobank
+# Aurevia Bank
 
 A cross-platform **simulated banking app** for web, iOS and Android.
 
