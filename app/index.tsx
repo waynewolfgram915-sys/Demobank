@@ -86,10 +86,10 @@ export default function HomeScreen(){
  const exportStatement=async()=>{const lines=["Date,Type,Description,Amount USD,Reference",...filtered.map(t=>[new Date(t.created_at).toISOString(),t.transaction_type,'"'+t.description.replace(/"/g,'""')+'"',(t.amount_cents/100).toFixed(2),t.reference].join(","))];await Share.share({title:"Demobank account statement",message:lines.join("\n")});};
  const tabs:{id:Tab;label:string;icon:keyof typeof Ionicons.glyphMap}[]=[{id:"home",label:"Home",icon:"home-outline"},{id:"accounts",label:"Accounts",icon:"wallet-outline"},{id:"payments",label:"Transfers",icon:"swap-horizontal-outline"},{id:"deposit",label:"Deposit",icon:"camera-outline"},{id:"cards",label:"Cards",icon:"card-outline"},{id:"savings",label:"Savings",icon:"pie-chart-outline"},{id:"credit",label:"Credit",icon:"calculator-outline"},{id:"activity",label:"Activity",icon:"receipt-outline"}];
  return <SafeAreaView style={s.safe}><ScrollView contentContainerStyle={s.page} keyboardShouldPersistTaps="handled">
-  <View style={s.header}><View style={s.logo}><Ionicons name="wallet" size={23} color="#fff"/></View><View style={{flex:1}}><Text style={s.brand}>demobank</Text><Text style={s.eyebrow}>PERSONAL BANKING</Text></View>{session&&<TouchableOpacity onPress={()=>setTab("profile")} style={{padding:7}}><Ionicons name="person-circle-outline" size={27} color="#244D78"/></TouchableOpacity>}</View>
+  <View style={s.header}><View style={s.logo}><Ionicons name="wallet" size={23} color="#fff"/></View><View style={{flex:1}}><Text style={s.brand}>demobank</Text><Text style={s.eyebrow}>PERSONAL BANKING</Text></View>{session&&<TouchableOpacity onPress={()=>setTab("profile")} style={s.profileButton}><Ionicons name="person-outline" size={19} color="#173B68"/></TouchableOpacity>}</View>
   
   {!session?<View style={s.panel}><Text style={s.title}>{signup?"Create your account":"Welcome back"}</Text><Text style={s.muted}>Sign in to manage your accounts and banking services.</Text>{signup&&<Field label="FULL NAME" value={name} set={setName} placeholder="Your name"/>}<Field label="EMAIL ADDRESS" value={email} set={setEmail} placeholder="you@example.com"/><Field label="PASSWORD" value={password} set={setPassword} placeholder="At least 6 characters" secure/><Button title={busy?"Please wait…":signup?"Create account":"Sign in"} onPress={auth}/><TouchableOpacity onPress={()=>setSignup(!signup)}><Text style={s.link}>{signup?"Already registered? Sign in":"New here? Create an account"}</Text></TouchableOpacity></View>:<>
-  <View style={s.balance}><Text style={s.label}>TOTAL ACCOUNT BALANCE</Text><Text style={s.total}>{usd(total)}</Text><Text style={s.balanceFoot}>{accounts.filter(a=>a.status!=="closed").length} account(s) · USD</Text></View>
+  <View style={s.balance}><View style={s.balanceTop}><View><Text style={s.label}>TOTAL ACCOUNT BALANCE</Text><Text style={s.total}>{usd(total)}</Text></View><View style={s.balanceIcon}><Ionicons name="wallet-outline" size={25} color="#D7F7F0"/></View></View><View style={s.balanceBottom}><View style={s.balanceDot}/><Text style={s.balanceFoot}>{accounts.filter(a=>a.status!=="closed").length} active account(s) · USD</Text><Text style={s.balanceMeta}>ACCOUNT OVERVIEW</Text></View></View>
   
   {tab==="home"&&<><Text style={s.title}>{greeting}, {customerName}</Text><Text style={s.muted}>Here is your account overview for today.</Text><Text style={s.section}>Account overview</Text>{accounts.filter(a=>a.status!=="closed").map(a=><TouchableOpacity key={a.id} onPress={()=>setSelectedId(a.id)} style={[s.account,selectedId===a.id&&s.selected]}><View style={{flex:1}}><Text style={s.cardTitle}>{a.account_name}</Text><Text style={s.muted}>{a.account_type} · {a.account_number} · {a.status}</Text></View><Text style={s.cardMoney}>{usd(a.balance_cents)}</Text></TouchableOpacity>)}{showDesktopQuickActions&&<><Text style={s.section}>Quick actions</Text><View style={s.grid}>{["accounts","payments","deposit","cards","savings","credit","activity"].map(v=><TouchableOpacity key={v} style={s.tile} onPress={()=>setTab(v as Tab)}><Ionicons name={tabs.find(t=>t.id===v)?.icon||"apps-outline"} size={22} color="#214D7C"/><Text style={s.cardTitle}>{v==="payments"?"Transfers":v==="deposit"?"Mobile deposit":v[0].toUpperCase()+v.slice(1)}</Text></TouchableOpacity>)}</View></>}<Text style={s.section}>Latest activity</Text><Transactions rows={tx.slice(0,5)} receipt={shareReceipt}/></>}
   {tab==="accounts"&&<><Text style={s.section}>Manage your accounts</Text>{accounts.map(a=><View key={a.id} style={s.panel}><View style={s.between}><Text style={s.cardTitle}>{a.account_name}</Text><Text style={s.pill}>{a.status.toUpperCase()}</Text></View><Text style={s.muted}>{a.account_type} · {a.account_number}</Text><Text style={s.bigMoney}>{usd(a.balance_cents)}</Text><View style={s.actions}><Small title="Select" onPress={()=>setSelectedId(a.id)}/>{a.status!=="closed"&&<Small title={a.status==="frozen"?"Unfreeze":"Freeze"} onPress={()=>run(async()=>{const {error}=await supabase.rpc("set_demo_account_status",{p_account_id:a.id,p_status:a.status==="frozen"?"active":"frozen"});if(error)throw error;},"Account status updated.")}/>}{a.status!=="closed"&&a.balance_cents===0&&<Small title="Close account" onPress={()=>run(async()=>{const {error}=await supabase.rpc("set_demo_account_status",{p_account_id:a.id,p_status:"closed"});if(error)throw error;},"Account closed.")}/>}</View></View>)}<Text style={s.section}>Open an additional account</Text><Field label="ACCOUNT NICKNAME" value={accountName} set={setAccountName}/><Choice values={["Everyday checking","Savings","Goal savings"]} value={accountType} set={setAccountType}/><Button title="Open account" onPress={createAccount}/></>}
@@ -113,15 +113,64 @@ function Transactions({rows,receipt}:{rows:Tx[];receipt:(t:Tx)=>void}){if(!rows.
 function totalDue(l:Row){return Math.round(l.principal_cents*(1+(l.annual_rate_bps/10000)*(l.term_months/12)));}
 function loanCalc(p:string,r:string,m:string){const principal=Number(p),rate=Number(r)/1200,n=Number(m);if(!principal||!n||n<1||rate<0)return "Enter valid loan terms.";const payment=rate===0?principal/n:principal*rate/(1-Math.pow(1+rate,-n));return "Estimated monthly payment: "+usd(Math.round(payment*100))+" · Total repayment: "+usd(Math.round(payment*n*100));}
 const s=StyleSheet.create({
- safe:{flex:1,backgroundColor:"#F3F6FA"},page:{width:"100%",maxWidth:850,alignSelf:"center",padding:18,paddingBottom:24},
- header:{flexDirection:"row",alignItems:"center",gap:12,marginBottom:18},logo:{width:44,height:44,borderRadius:14,backgroundColor:"#173B68",alignItems:"center",justifyContent:"center"},brand:{fontSize:24,fontWeight:"900",color:"#172B49"},eyebrow:{fontSize:9,fontWeight:"800",letterSpacing:1.5,color:"#7B899B"},
- banner:{backgroundColor:"#FFF1D8",padding:13,borderRadius:12,marginBottom:18},bannerText:{color:"#81550F",fontSize:12,fontWeight:"800",lineHeight:18},
- panel:{backgroundColor:"#fff",padding:16,borderRadius:16,borderWidth:1,borderColor:"#E5EAF0",marginBottom:12},title:{fontSize:23,fontWeight:"900",color:"#1C2D47",marginBottom:8},muted:{fontSize:12,color:"#8290A2",lineHeight:18,marginBottom:9},input:{backgroundColor:"#fff",borderWidth:1,borderColor:"#DDE5EE",borderRadius:11,padding:13,fontSize:15,marginBottom:12,color:"#172B49"},fieldLabel:{fontSize:10,fontWeight:"800",letterSpacing:1,color:"#728198",marginBottom:6,marginTop:7},
- button:{backgroundColor:"#173B68",padding:15,borderRadius:11,alignItems:"center",marginVertical:7},buttonText:{color:"#fff",fontWeight:"800",fontSize:14},link:{color:"#285A91",fontWeight:"800",textAlign:"center",marginTop:15},
- balance:{backgroundColor:"#173B68",padding:22,borderRadius:18,marginBottom:16},label:{color:"#B7C8DD",fontSize:10,fontWeight:"800",letterSpacing:1.3},total:{fontSize:36,fontWeight:"900",color:"#fff",marginVertical:8},balanceFoot:{fontSize:11,color:"#D4E0EE"},
- bottomNav:{flexDirection:"row",justifyContent:"space-around",backgroundColor:"#fff",borderTopWidth:1,borderTopColor:"#E2E8EF",paddingTop:10,paddingBottom:7},navItem:{alignItems:"center",justifyContent:"center",gap:3,flex:1},navText:{fontSize:10,color:"#66758A",fontWeight:"700"},navTextOn:{color:"#A51F35"},
- section:{fontSize:19,fontWeight:"900",color:"#1D304A",marginTop:12,marginBottom:10},account:{flexDirection:"row",alignItems:"center",padding:15,backgroundColor:"#fff",borderRadius:13,borderWidth:1,borderColor:"#E5EAF0",marginBottom:9},selected:{borderColor:"#315F91",borderWidth:2},cardTitle:{fontSize:14,fontWeight:"800",color:"#243751",marginBottom:3},cardMoney:{fontSize:14,fontWeight:"900",color:"#1D3554"},bigMoney:{fontSize:23,fontWeight:"900",color:"#1D3554",marginVertical:10},between:{flexDirection:"row",justifyContent:"space-between",alignItems:"center"},pill:{fontSize:9,fontWeight:"800",color:"#315F91"},actions:{flexDirection:"row",flexWrap:"wrap",gap:8,marginTop:9},small:{paddingVertical:9,paddingHorizontal:12,backgroundColor:"#EAF0F7",borderRadius:9},smallText:{fontSize:11,fontWeight:"800",color:"#214D7C"},
- grid:{flexDirection:"row",flexWrap:"wrap",gap:9},tile:{width:"31%",minHeight:82,backgroundColor:"#fff",borderRadius:13,padding:12,justifyContent:"space-between",borderWidth:1,borderColor:"#E5EAF0"},choices:{flexDirection:"row",flexWrap:"wrap",gap:7,marginBottom:12},choice:{borderWidth:1,borderColor:"#DCE4ED",padding:10,borderRadius:9,backgroundColor:"#fff"},choiceOn:{backgroundColor:"#E6EEF8",borderColor:"#315F91"},choiceText:{fontSize:11,color:"#65758A"},choiceTextOn:{color:"#173B68",fontWeight:"800"},
- tx:{flexDirection:"row",alignItems:"center",paddingVertical:12,borderBottomWidth:1,borderBottomColor:"#EDF1F5",gap:6},virtualCard:{backgroundColor:"#193D68",padding:19,borderRadius:18,marginVertical:10},virtualBrand:{fontSize:11,fontWeight:"900",letterSpacing:1.3,color:"#D5E2F1",marginBottom:18},cardDigits:{fontSize:22,fontWeight:"800",letterSpacing:2,color:"#fff",marginVertical:18},virtualName:{fontSize:11,color:"#E0E9F4",fontWeight:"800"},progress:{height:9,backgroundColor:"#E8EEF4",borderRadius:9,overflow:"hidden",marginVertical:10},progressFill:{height:9,backgroundColor:"#2B8A68",borderRadius:9},calc:{padding:15,backgroundColor:"#E8EFF7",borderRadius:12,color:"#1B3C62",fontSize:15,fontWeight:"800",marginBottom:10},
- checkPreview:{width:"100%",height:180,resizeMode:"contain",backgroundColor:"#E9EEF4",borderRadius:12,marginBottom:10},notice:{color:"#176B4B",fontWeight:"800",marginVertical:12},error:{color:"#B43D3D"},footer:{fontSize:10,color:"#8996A6",textAlign:"center",lineHeight:16,marginTop:24}
+ safe:{flex:1,backgroundColor:"#F2F5F9"},
+ page:{width:"100%",maxWidth:900,alignSelf:"center",paddingHorizontal:18,paddingTop:14,paddingBottom:32},
+ header:{flexDirection:"row",alignItems:"center",gap:12,marginBottom:22,paddingVertical:5},
+ logo:{width:46,height:46,borderRadius:15,backgroundColor:"#102D4F",alignItems:"center",justifyContent:"center",shadowColor:"#102D4F",shadowOpacity:0.2,shadowRadius:9,shadowOffset:{width:0,height:4},elevation:4},
+ brand:{fontSize:25,fontWeight:"900",color:"#122B49",letterSpacing:-0.9},
+ eyebrow:{fontSize:9,fontWeight:"900",letterSpacing:1.8,color:"#8492A5",marginTop:2},
+ profileButton:{width:42,height:42,borderRadius:14,backgroundColor:"#E5EDF5",alignItems:"center",justifyContent:"center",borderWidth:1,borderColor:"#D9E3ED"},
+ banner:{backgroundColor:"#FFF1D8",padding:13,borderRadius:14,marginBottom:18},
+ bannerText:{color:"#81550F",fontSize:12,fontWeight:"800",lineHeight:18},
+ panel:{backgroundColor:"#FFFFFF",padding:18,borderRadius:19,borderWidth:1,borderColor:"#E4EAF1",marginBottom:14,shadowColor:"#193653",shadowOpacity:0.045,shadowRadius:12,shadowOffset:{width:0,height:5},elevation:2},
+ title:{fontSize:25,fontWeight:"900",color:"#172D49",marginBottom:7,letterSpacing:-0.7},
+ muted:{fontSize:12,color:"#7C8B9E",lineHeight:19,marginBottom:9},
+ input:{backgroundColor:"#F7F9FC",borderWidth:1,borderColor:"#DFE7EF",borderRadius:13,paddingHorizontal:14,paddingVertical:14,fontSize:15,marginBottom:13,color:"#172B49"},
+ fieldLabel:{fontSize:10,fontWeight:"900",letterSpacing:1.15,color:"#718197",marginBottom:7,marginTop:9},
+ button:{backgroundColor:"#173B68",padding:16,borderRadius:13,alignItems:"center",marginVertical:8,shadowColor:"#173B68",shadowOpacity:0.16,shadowRadius:8,shadowOffset:{width:0,height:4},elevation:3},
+ buttonText:{color:"#FFFFFF",fontWeight:"900",fontSize:14,letterSpacing:0.2},
+ link:{color:"#28649A",fontWeight:"800",textAlign:"center",marginTop:15},
+ balance:{backgroundColor:"#102D4F",padding:22,borderRadius:23,marginBottom:22,overflow:"hidden",shadowColor:"#102D4F",shadowOpacity:0.22,shadowRadius:16,shadowOffset:{width:0,height:8},elevation:6,borderWidth:1,borderColor:"#24486D"},
+ balanceTop:{flexDirection:"row",justifyContent:"space-between",alignItems:"center"},
+ balanceIcon:{width:54,height:54,borderRadius:18,backgroundColor:"#FFFFFF18",borderWidth:1,borderColor:"#FFFFFF26",alignItems:"center",justifyContent:"center"},
+ label:{color:"#B8CBE0",fontSize:10,fontWeight:"900",letterSpacing:1.5},
+ total:{fontSize:36,fontWeight:"900",color:"#FFFFFF",marginTop:9,marginBottom:14,letterSpacing:-1.1},
+ balanceBottom:{flexDirection:"row",alignItems:"center",paddingTop:13,borderTopWidth:1,borderTopColor:"#FFFFFF24"},
+ balanceDot:{width:7,height:7,borderRadius:4,backgroundColor:"#5ED6B3",marginRight:8},
+ balanceFoot:{fontSize:11,color:"#D5E2EF",fontWeight:"700",flex:1},
+ balanceMeta:{fontSize:8,color:"#8FA9C2",fontWeight:"900",letterSpacing:1.1},
+ bottomNav:{flexDirection:"row",justifyContent:"space-around",backgroundColor:"#FFFFFF",borderTopWidth:1,borderTopColor:"#E4EAF1",paddingTop:10,paddingBottom:8,shadowColor:"#183653",shadowOpacity:0.08,shadowRadius:12,shadowOffset:{width:0,height:-4},elevation:10},
+ navItem:{alignItems:"center",justifyContent:"center",gap:4,flex:1,paddingVertical:3},
+ navText:{fontSize:10,color:"#8190A2",fontWeight:"800"},
+ navTextOn:{color:"#173B68"},
+ section:{fontSize:19,fontWeight:"900",color:"#1B304B",marginTop:20,marginBottom:12,letterSpacing:-0.35},
+ account:{flexDirection:"row",alignItems:"center",padding:17,backgroundColor:"#FFFFFF",borderRadius:17,borderWidth:1,borderColor:"#E4EAF1",marginBottom:10,shadowColor:"#183653",shadowOpacity:0.035,shadowRadius:8,shadowOffset:{width:0,height:3},elevation:1},
+ selected:{borderColor:"#4B83B5",backgroundColor:"#F1F7FC",borderWidth:1.5},
+ cardTitle:{fontSize:14,fontWeight:"900",color:"#243A55",marginBottom:4},
+ cardMoney:{fontSize:14,fontWeight:"900",color:"#173B68"},
+ bigMoney:{fontSize:26,fontWeight:"900",color:"#173B68",marginVertical:12,letterSpacing:-0.5},
+ between:{flexDirection:"row",justifyContent:"space-between",alignItems:"center"},
+ pill:{fontSize:9,fontWeight:"900",color:"#28765F",backgroundColor:"#E7F5EF",overflow:"hidden",paddingHorizontal:9,paddingVertical:5,borderRadius:20},
+ actions:{flexDirection:"row",flexWrap:"wrap",gap:8,marginTop:10},
+ small:{paddingVertical:10,paddingHorizontal:14,backgroundColor:"#EAF1F8",borderRadius:11,borderWidth:1,borderColor:"#DDE7F1"},
+ smallText:{fontSize:11,fontWeight:"900",color:"#214D7C"},
+ grid:{flexDirection:"row",flexWrap:"wrap",gap:10},
+ tile:{width:"31%",minHeight:92,backgroundColor:"#FFFFFF",borderRadius:17,padding:14,justifyContent:"space-between",borderWidth:1,borderColor:"#E4EAF1",shadowColor:"#183653",shadowOpacity:0.04,shadowRadius:8,shadowOffset:{width:0,height:3},elevation:1},
+ choices:{flexDirection:"row",flexWrap:"wrap",gap:8,marginBottom:13},
+ choice:{borderWidth:1,borderColor:"#DCE5EE",paddingVertical:11,paddingHorizontal:13,borderRadius:12,backgroundColor:"#FFFFFF"},
+ choiceOn:{backgroundColor:"#EAF2F9",borderColor:"#5A86B1"},
+ choiceText:{fontSize:11,color:"#65758A",fontWeight:"700"},
+ choiceTextOn:{color:"#173B68",fontWeight:"900"},
+ tx:{flexDirection:"row",alignItems:"center",paddingVertical:14,borderBottomWidth:1,borderBottomColor:"#EDF1F5",gap:8},
+ virtualCard:{backgroundColor:"#122F51",padding:22,borderRadius:22,marginVertical:12,borderWidth:1,borderColor:"#315779",shadowColor:"#102D4F",shadowOpacity:0.22,shadowRadius:14,shadowOffset:{width:0,height:6},elevation:5},
+ virtualBrand:{fontSize:11,fontWeight:"900",letterSpacing:2,color:"#D5E2F1",marginBottom:20},
+ cardDigits:{fontSize:23,fontWeight:"900",letterSpacing:2,color:"#FFFFFF",marginVertical:20},
+ virtualName:{fontSize:11,color:"#E0E9F4",fontWeight:"900"},
+ progress:{height:10,backgroundColor:"#E8EEF4",borderRadius:10,overflow:"hidden",marginVertical:12},
+ progressFill:{height:10,backgroundColor:"#31A985",borderRadius:10},
+ calc:{padding:17,backgroundColor:"#E8F0F7",borderRadius:15,color:"#1B3C62",fontSize:14,fontWeight:"900",marginBottom:12,borderWidth:1,borderColor:"#D7E3EF"},
+ checkPreview:{width:"100%",height:180,resizeMode:"contain",backgroundColor:"#E9EEF4",borderRadius:14,marginBottom:12},
+ notice:{color:"#176B4B",fontWeight:"800",backgroundColor:"#E8F5EF",padding:12,borderRadius:12,marginVertical:12},
+ error:{color:"#B43D3D",backgroundColor:"#FCEEEE"},
+ footer:{fontSize:10,color:"#8996A6",textAlign:"center",lineHeight:16,marginTop:24}
 });
