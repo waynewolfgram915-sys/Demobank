@@ -1,0 +1,161 @@
+import { useCallback, useEffect, useState } from "react";
+import { ActivityIndicator, Image, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
+import { useRouter } from "expo-router";
+import type { Session } from "@supabase/supabase-js";
+import { supabase } from "../lib/supabase";
+
+type Row = { [key: string]: any };
+const usd = (c: number) => (Number(c || 0) / 100).toLocaleString("en-US", { style: "currency", currency: "USD" });
+const cents = (v: string) => { const n = Number(v); if (!Number.isFinite(n) || n <= 0) throw new Error("Enter a valid amount."); return Math.round(n * 100); };
+const dateLabel = (v: string) => new Date(v).toLocaleString([], { dateStyle: "medium", timeStyle: "short" });
+
+export default function AdminScreen() {
+  const router = useRouter();
+  const [session, setSession] = useState<Session | null>(null);
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [authorized, setAuthorized] = useState(false);
+  const [checking, setChecking] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState("");
+  const [error, setError] = useState(false);
+  const [search, setSearch] = useState("");
+  const [customers, setCustomers] = useState<Row[]>([]);
+  const [selectedAccount, setSelectedAccount] = useState("");
+  const [amount, setAmount] = useState("100.00");
+  const [description, setDescription] = useState("Account credit");
+  const [pending, setPending] = useState<Row[]>([]);
+  const [images, setImages] = useState<Record<string, { front: string; back: string }>>({});
+
+  const say = (message: string, isError = false) => { setNotice(message); setError(isError); };
+  const verifyAdmin = useCallback(async (current: Session | null) => {
+    setChecking(true);
+    if (!current) { setAuthorized(false); setChecking(false); return; }
+    const { data, error: rpcError } = await supabase.rpc("is_demo_admin");
+    setAuthorized(!rpcError && data === true);
+    if (rpcError) say(rpcError.message, true);
+    setChecking(false);
+  }, []);
+
+  useEffect(() => {
+    supabase.auth.getSession().then(({ data }) => { setSession(data.session); void verifyAdmin(data.session); });
+    const { data } = supabase.auth.onAuthStateChange((_event, next) => { setSession(next); void verifyAdmin(next); });
+    return () => data.subscription.unsubscribe();
+  }, [verifyAdmin]);
+
+  const loadAdminData = useCallback(async () => {
+    const [customerResult, checkResult] = await Promise.all([
+      supabase.rpc("admin_list_customers", { p_search: search.trim() || null }),
+      supabase.rpc("admin_list_pending_check_deposits")
+    ]);
+    if (customerResult.error) throw customerResult.error;
+    if (checkResult.error) throw checkResult.error;
+    setCustomers((customerResult.data || []) as Row[]);
+    const rows = (checkResult.data || []) as Row[];
+    setPending(rows);
+    const signed = await Promise.all(rows.map(async (d) => {
+      const [front, back] = await Promise.all([
+        supabase.storage.from("demo-check-deposits").createSignedUrl(d.image_path + "/front.jpg", 3600),
+        supabase.storage.from("demo-check-deposits").createSignedUrl(d.image_path + "/back.jpg", 3600)
+      ]);
+      return [d.deposit_id, { front: front.data?.signedUrl || "", back: back.data?.signedUrl || "" }] as const;
+    }));
+    setImages(Object.fromEntries(signed));
+  }, [search]);
+
+  useEffect(() => { if (authorized) loadAdminData().catch((e) => say(e instanceof Error ? e.message : "Unable to load administration.", true)); }, [authorized, loadAdminData]);
+
+  const run = async (fn: () => Promise<void>, success: string) => {
+    setBusy(true); say("");
+    try { await fn(); say(success); }
+    catch (e) { say(e instanceof Error ? e.message : "The operation could not be completed.", true); }
+    finally { setBusy(false); }
+  };
+
+  const signIn = () => run(async () => {
+    const { data, error: signInError } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
+    if (signInError) throw signInError;
+    if (!data.session) throw new Error("Unable to establish a session.");
+    setSession(data.session);
+    const { data: admin, error: adminError } = await supabase.rpc("is_demo_admin");
+    if (adminError) throw adminError;
+    if (admin !== true) { await supabase.auth.signOut(); setSession(null); throw new Error("Administrator access is not enabled for this account."); }
+    setAuthorized(true);
+  }, "Signed in.");
+
+  const creditAccount = () => run(async () => {
+    if (!selectedAccount) throw new Error("Select a customer account first.");
+    const { error: rpcError } = await supabase.rpc("admin_credit_account", {
+      p_account_id: selectedAccount, p_amount_cents: cents(amount), p_description: description.trim() || "Account credit"
+    });
+    if (rpcError) throw rpcError;
+    await loadAdminData();
+  }, "Account credited. The customer’s transaction history has been updated.");
+
+  const reviewCheck = (d: Row, decision: "post" | "reject") => run(async () => {
+    const { error: rpcError } = await supabase.rpc("process_demo_check_deposit", { p_deposit_id: d.deposit_id, p_decision: decision });
+    if (rpcError) throw rpcError;
+    await loadAdminData();
+  }, decision === "post" ? "Mobile deposit approved and posted." : "Mobile deposit rejected.");
+
+  if (checking) return <SafeAreaView style={s.safe}><View style={s.center}><ActivityIndicator size="large" color="#174A78" /><Text style={s.muted}>Checking administrator access…</Text></View></SafeAreaView>;
+
+  if (!session || !authorized) return <SafeAreaView style={s.safe}><ScrollView contentContainerStyle={s.page} keyboardShouldPersistTaps="handled">
+    <View style={s.header}><Text style={s.brand}>demobank</Text><Text style={s.eyebrow}>ADMINISTRATION</Text></View>
+    <View style={s.panel}><Text style={s.title}>Administrator sign in</Text><Text style={s.muted}>Sign in with your authorized administrator account to continue.</Text>
+      <Text style={s.label}>EMAIL ADDRESS</Text><TextInput value={email} onChangeText={setEmail} autoCapitalize="none" keyboardType="email-address" style={s.input} placeholder="Administrator email" />
+      <Text style={s.label}>PASSWORD</Text><TextInput value={password} onChangeText={setPassword} secureTextEntry style={s.input} placeholder="Password" />
+      <TouchableOpacity disabled={busy} onPress={signIn} style={s.primary}><Text style={s.primaryText}>{busy ? "Please wait…" : "Sign in"}</Text></TouchableOpacity>
+      <TouchableOpacity onPress={() => router.replace("/")} style={s.secondary}><Text style={s.secondaryText}>Return to banking</Text></TouchableOpacity>
+    </View>
+    {!!notice && <Text style={[s.notice, error && s.error]}>{notice}</Text>}
+  </ScrollView></SafeAreaView>;
+
+  return <SafeAreaView style={s.safe}><ScrollView contentContainerStyle={s.page} keyboardShouldPersistTaps="handled">
+    <View style={s.topRow}><View><Text style={s.brand}>demobank</Text><Text style={s.eyebrow}>ADMINISTRATION</Text></View><TouchableOpacity onPress={() => supabase.auth.signOut()}><Text style={s.secondaryText}>Sign out</Text></TouchableOpacity></View>
+    <Text style={s.title}>Admin dashboard</Text><Text style={s.muted}>Customer account management and deposit review.</Text>
+    {!!notice && <Text style={[s.notice, error && s.error]}>{notice}</Text>}
+    <View style={s.panel}><Text style={s.heading}>Customer account credit</Text><Text style={s.label}>SEARCH CUSTOMERS</Text>
+      <TextInput value={search} onChangeText={setSearch} placeholder="Name, email or account number" style={s.input} />
+      <TouchableOpacity disabled={busy} onPress={() => run(loadAdminData, "Customer list refreshed.")} style={s.secondary}><Text style={s.secondaryText}>Search customers</Text></TouchableOpacity>
+      {customers.map((customer) => <TouchableOpacity key={customer.account_id} onPress={() => setSelectedAccount(customer.account_id)} style={[s.customer, selectedAccount === customer.account_id && s.selected]}>
+        <View style={{ flex: 1 }}><Text style={s.customerName}>{customer.display_name || "Customer"}</Text><Text style={s.muted}>{customer.email}</Text><Text style={s.muted}>{customer.account_name} · {customer.account_number} · {String(customer.status).toUpperCase()}</Text></View>
+        <Text style={s.balance}>{usd(customer.balance_cents)}</Text>
+      </TouchableOpacity>)}
+      <Text style={s.label}>CREDIT AMOUNT (USD)</Text><TextInput value={amount} onChangeText={setAmount} keyboardType="decimal-pad" style={s.input} />
+      <Text style={s.label}>TRANSACTION DESCRIPTION</Text><TextInput value={description} onChangeText={setDescription} style={s.input} />
+      <TouchableOpacity disabled={busy} onPress={creditAccount} style={s.primary}><Text style={s.primaryText}>{busy ? "Processing…" : "Credit selected account"}</Text></TouchableOpacity>
+    </View>
+    <View style={s.sectionRow}><Text style={s.heading}>Pending mobile deposits</Text><TouchableOpacity onPress={() => run(loadAdminData, "Deposit queue refreshed.")}><Text style={s.secondaryText}>Refresh</Text></TouchableOpacity></View>
+    {!pending.length && <Text style={s.muted}>There are no pending deposits.</Text>}
+    {pending.map((d) => <View key={d.deposit_id} style={s.panel}>
+      <Text style={s.customerName}>{d.display_name || "Customer"} · {usd(d.amount_cents)}</Text>
+      <Text style={s.muted}>{d.email} · Account {d.account_number} · Check {d.check_number}</Text><Text style={s.muted}>{dateLabel(d.created_at)}</Text>
+      {!!images[d.deposit_id]?.front && <Image source={{ uri: images[d.deposit_id].front }} style={s.checkImage} resizeMode="contain" />}
+      {!!images[d.deposit_id]?.back && <Image source={{ uri: images[d.deposit_id].back }} style={s.checkImage} resizeMode="contain" />}
+      <View style={s.actions}><TouchableOpacity disabled={busy} onPress={() => reviewCheck(d, "post")} style={s.primarySmall}><Text style={s.primaryText}>Approve and post</Text></TouchableOpacity><TouchableOpacity disabled={busy} onPress={() => reviewCheck(d, "reject")} style={s.reject}><Text style={s.rejectText}>Reject</Text></TouchableOpacity></View>
+    </View>)}
+    <TouchableOpacity onPress={() => router.replace("/")} style={s.footerLink}><Text style={s.secondaryText}>Return to banking</Text></TouchableOpacity>
+  </ScrollView></SafeAreaView>;
+}
+
+const s = StyleSheet.create({
+  safe: { flex: 1, backgroundColor: "#F4F7FB" }, page: { padding: 20, paddingBottom: 48, maxWidth: 760, width: "100%", alignSelf: "center" },
+  center: { flex: 1, alignItems: "center", justifyContent: "center", gap: 12 }, header: { paddingVertical: 20, marginBottom: 18 },
+  topRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", paddingVertical: 16, marginBottom: 14 },
+  brand: { color: "#123B63", fontSize: 25, fontWeight: "800", letterSpacing: -0.7 }, eyebrow: { color: "#71839A", fontSize: 10, fontWeight: "700", letterSpacing: 1.8, marginTop: 3 },
+  title: { color: "#172B43", fontSize: 27, fontWeight: "800", marginBottom: 6 }, heading: { color: "#1B3552", fontSize: 18, fontWeight: "800" },
+  muted: { color: "#718096", fontSize: 13, lineHeight: 20, marginTop: 5 }, panel: { backgroundColor: "#FFFFFF", borderRadius: 17, padding: 17, marginTop: 17, borderWidth: 1, borderColor: "#E7EDF4" },
+  label: { color: "#687B91", fontSize: 10, fontWeight: "800", letterSpacing: 1, marginTop: 17, marginBottom: 7 },
+  input: { backgroundColor: "#F8FAFC", borderWidth: 1, borderColor: "#DCE5EF", borderRadius: 10, paddingHorizontal: 13, paddingVertical: 12, color: "#172B43", fontSize: 15 },
+  primary: { backgroundColor: "#174A78", borderRadius: 10, padding: 14, alignItems: "center", marginTop: 16 },
+  primaryText: { color: "#FFFFFF", fontWeight: "800", fontSize: 14 }, secondary: { padding: 12, alignItems: "center", marginTop: 8 },
+  secondaryText: { color: "#174A78", fontWeight: "700", fontSize: 13 }, notice: { color: "#176344", backgroundColor: "#EAF6F0", padding: 11, borderRadius: 9, marginTop: 12, fontSize: 13 },
+  error: { color: "#9B2C2C", backgroundColor: "#FCEEEE" }, customer: { flexDirection: "row", alignItems: "center", gap: 10, padding: 12, borderRadius: 10, borderWidth: 1, borderColor: "#E7EDF4", marginTop: 9 },
+  selected: { borderColor: "#174A78", backgroundColor: "#EEF5FC" }, customerName: { color: "#1B3552", fontSize: 14, fontWeight: "800" }, balance: { color: "#183F68", fontSize: 14, fontWeight: "800" },
+  sectionRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginTop: 26 }, checkImage: { width: "100%", height: 190, marginTop: 12, backgroundColor: "#F4F7FB", borderRadius: 8 },
+  actions: { flexDirection: "row", gap: 10, marginTop: 15 }, primarySmall: { backgroundColor: "#174A78", borderRadius: 9, padding: 12, flex: 1, alignItems: "center" },
+  reject: { borderWidth: 1, borderColor: "#E3B8B8", borderRadius: 9, padding: 12, minWidth: 85, alignItems: "center" }, rejectText: { color: "#A33A3A", fontWeight: "800" },
+  footerLink: { alignItems: "center", padding: 18, marginTop: 12 }
+});
